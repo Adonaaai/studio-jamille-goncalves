@@ -1,0 +1,17 @@
+/*
+!/.gitignore
+!/.nojekyll
+!/index.html
+!/styles.css
+!/studio.js
+!/assets/
+!/pics/
+/pics/*
+!/pics/assets/
+/pics/assets/*
+!/pics/assets/brand/
+/pics/assets/brand/*
+!/pics/assets/brand/favicon.svg
+!/pics/assets/brand/logo-horizontal.svg
+!/pics/assets/brand/logo-horizontal-white.svg
+!/pics/assets/brand/brand-symbol-gold.svg
