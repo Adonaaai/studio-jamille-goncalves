@@ -315,6 +315,17 @@ h1 > span > span { white-space: nowrap; }
 .section-head { display: flex; align-items: end; justify-content: space-between; margin-bottom: clamp(1.8rem, 3.4vw, 4rem); gap: 1.15rem; }
 .work .section-head .arrows { gap: .4rem; }
 .work .section-head h2 { font-size: clamp(2.25rem, 10vw, 4.5rem); }
+.autoplay .icon { width: 1.2rem; height: 1.2rem; stroke-width: 1.6; }
+.autoplay:not(.paused) .play, .autoplay.paused .pause { display: none; }
+@media (prefers-reduced-motion: reduce) {
+    .autoplay { display: none; }
+}
+@media (max-width: 410px) {
+    .work .section-head { flex-wrap: wrap; gap: .9rem .4rem; }
+    .work .section-head > div:first-child { flex: 1; min-width: 160px; }
+    .work .section-head .label { width: max-content; }
+    .work .section-head .arrows { gap: .2rem; }
+}
 .services {
     --columns: 1.14;
     --gap: clamp(16px, 1.8vw, 30px);
@@ -331,6 +342,16 @@ h1 > span > span { white-space: nowrap; }
     scroll-padding-inline: var(--gutter);
 }
 .services::-webkit-scrollbar { display: none; }
+.ready .services {
+    overflow: clip;
+    scroll-snap-type: none;
+    touch-action: pan-y pinch-zoom;
+    user-select: none;
+}
+@media (max-width: 839px) {
+    .ready .services { mask-image: linear-gradient(to right, transparent, black 5%, black 95%, transparent); }
+}
+.services.dragging, .services.dragging a { cursor: grabbing; }
 .service-card {
     scroll-snap-align: start;
     position: relative;
@@ -368,8 +389,17 @@ h1 > span > span { white-space: nowrap; }
 .service-card:is(:hover,:focus-within) h3 a { color: var(--terracotta); }
 .service-card:is(:hover,:focus-within) img, .gallery-item:is(:hover,:focus-visible) img { transform: scale(var(--hover-scale)); }
 .service-card:is(:hover,:focus-within) .service-photo::after, .gallery-item:is(:hover,:focus-visible)::after { opacity: .08; }
-.rail { height: 1px; background: var(--rule); margin-top: 1rem; }
-.rail i { display: block; height: 2px; width: 20%; background: var(--terracotta); transform-origin: left; }
+.rail { height: 2px; overflow: clip; background: var(--rule); margin-top: 1rem; }
+.rail i { display: block; height: 100%; position: relative; }
+.rail i::before, .rail i::after {
+    content: "";
+    position: absolute;
+    width: var(--coverage);
+    height: 100%;
+    left: 0;
+    background: var(--terracotta);
+}
+.rail i::after { left: -100%; }
 
 /* Results */
 .results .section-head { flex-wrap: wrap; }

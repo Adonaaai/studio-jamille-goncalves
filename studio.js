@@ -3,8 +3,7 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const css = getComputedStyle(root);
 const duration = name => parseFloat(css.getPropertyValue(`--duration-${name}`));
 const ease = css.getPropertyValue('--ease-premium').trim();
-const scrollBehavior = () => reducedMotion.matches ? 'instant' : 'smooth';
-const wrapIndex = (index, count) => (index + count) % count;
+const wrapIndex = (index, count) => (index % count + count) % count;
 
 // Enhancement is opt-in: browsers without the required APIs keep the static page and direct links.
 if ('IntersectionObserver' in window && 'showModal' in HTMLDialogElement.prototype) {
@@ -207,21 +206,141 @@ function initServices() {
             modal.querySelector('a').href = link.href;
         });
     }
-    bindArrows(section.querySelector('.arrows'), delta => {
-        const last = track.scrollWidth - track.clientWidth;
-        const stride = cards[1].offsetLeft - cards[0].offsetLeft;
-        let left = track.scrollLeft + delta * stride;
-        if (delta > 0 && track.scrollLeft >= last - 1) left = 0;
-        if (delta < 0 && track.scrollLeft <= 1) left = last;
-        track.scrollTo({ left, behavior: scrollBehavior() });
+
+    const toggle = section.querySelector('.autoplay');
+    const msPerCard = 18000;
+    const glideDuration = duration('reveal');
+    const count = cards.length;
+    let position = 0;
+    let stride, columns, edge, frame, lastTime, move, drag;
+    let visible = false;
+    let paused = false;
+    let hovering = false;
+    let focused = false;
+
+    // Recycle each original card only while it is entirely outside the viewport.
+    // Using card units keeps the same place across responsive layout changes.
+    function render(value) {
+        position = wrapIndex(value, count);
+        cards.forEach((card, i) => {
+            const slot = wrapIndex(i - position + edge, count) - edge;
+            card.style.translate = `${(slot - i) * stride}px 0`;
+        });
+        progress.style.transform = `translateX(${position / count * 100}%)`;
+    }
+
+    function measure() {
+        const style = getComputedStyle(track);
+        columns = Number(style.getPropertyValue('--columns'));
+        stride = cards[0].getBoundingClientRect().width + parseFloat(style.columnGap);
+        // Mobile gutters also show a sliver of the neighboring card.
+        edge = (count - columns + 1) / 2;
+        progress.style.setProperty('--coverage', `${columns / count * 100}%`);
+        render(position);
+    }
+
+    const canPlay = () => !paused && !hovering && !focused && !reducedMotion.matches;
+    function schedule() {
+        if (frame || !visible || drag || modal.open) return;
+        if (!move && !canPlay()) return;
+        frame = requestAnimationFrame(tick);
+    }
+
+    function tick(time) {
+        frame = null;
+        if (!visible || drag || modal.open) return;
+        if (move) {
+            const t = Math.max(0, Math.min(1, (time - move.start) / glideDuration));
+            render(move.from + (move.to - move.from) * (1 - (1 - t) ** 4));
+            if (t === 1) move = null;
+        } else if (canPlay()) {
+            render(position + Math.max(0, Math.min(time - lastTime, 50)) / msPerCard);
+        }
+        lastTime = time;
+        schedule();
+    }
+
+    function glide(to) {
+        if (reducedMotion.matches) return render(to);
+        move = { from: position, to, start: performance.now() };
+        schedule();
+    }
+
+    measure();
+    new ResizeObserver(measure).observe(track);
+    new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        if (visible) {
+            cards.forEach(card => { card.querySelector('img').loading = 'eager'; });
+            lastTime = performance.now();
+            schedule();
+        }
+    }).observe(track);
+
+    bindArrows(section.querySelector('.arrows'), delta => glide(Math.round(position) + delta));
+    toggle.addEventListener('click', () => {
+        paused = !paused;
+        toggle.classList.toggle('paused', paused);
+        toggle.setAttribute('aria-label', `${paused ? 'Retomar' : 'Pausar'} carrossel de especialidades`);
+        schedule();
     });
-    const update = () => {
-        progress.style.width = `${100 * track.clientWidth / track.scrollWidth}%`;
-        progress.style.transform = `translateX(${100 * track.scrollLeft / track.clientWidth}%)`;
-    };
-    track.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
-    update();
+    reducedMotion.addEventListener('change', () => {
+        move = null;
+        if (reducedMotion.matches) render(Math.round(position));
+        schedule();
+    });
+    modal.addEventListener('close', schedule);
+    track.addEventListener('pointerenter', event => { hovering = event.pointerType === 'mouse'; });
+    track.addEventListener('pointerleave', () => {
+        hovering = false;
+        schedule();
+    });
+    track.addEventListener('focusin', event => {
+        focused = event.target.matches(':focus-visible');
+        if (!focused) return;
+        move = null;
+        const index = cards.indexOf(event.target.closest('.service-card'));
+        if (wrapIndex(index - position, count) > columns - 1) render(index);
+    });
+    track.addEventListener('focusout', () => {
+        focused = false;
+        schedule();
+    });
+    track.addEventListener('wheel', event => {
+        if (Math.abs(event.deltaX) <= Math.abs(event.deltaY) || event.ctrlKey) return;
+        event.preventDefault();
+        move = null;
+        render(position + event.deltaX / stride);
+    }, { passive: false });
+
+    // Capture only horizontal drags, leaving taps and vertical page scrolling native.
+    track.addEventListener('dragstart', event => event.preventDefault());
+    track.addEventListener('pointerdown', event => {
+        if (!event.isPrimary || event.button !== 0) return;
+        move = null;
+        drag = { id: event.pointerId, x: event.clientX, from: position };
+    });
+    track.addEventListener('pointermove', event => {
+        if (event.pointerId !== drag?.id) return;
+        const distance = drag.x - event.clientX;
+        if (!drag.active && Math.abs(distance) < 7) return;
+        if (!drag.active) {
+            drag.active = true;
+            track.setPointerCapture(event.pointerId);
+            track.classList.add('dragging');
+        }
+        render(drag.from + distance / stride);
+    });
+    function release(event) {
+        if (event.pointerId !== drag?.id) return;
+        const dragged = drag.active;
+        drag = null;
+        track.classList.remove('dragging');
+        if (dragged) glide(Math.round(position));
+        else schedule();
+    }
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
 }
 
 function initGallery() {
