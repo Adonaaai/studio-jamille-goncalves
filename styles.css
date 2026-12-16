@@ -308,7 +308,7 @@ h1 > span > span { white-space: nowrap; }
 }
 .counter { display: flex; align-items: center; gap: 12px; height: clamp(44px, 3.5vw, 56px); font-size: .77rem; letter-spacing: .05em; font-weight: 600; font-variant-numeric: tabular-nums; }
 .counter i { width: clamp(60px, 7vw, 124px); height: 1px; background: #ffffff73; }
-.counter i::before { content: ""; display: block; height: 2px; background: white; width: calc(100% / 3); transform: translateX(var(--slide, 0%)); transition: transform var(--duration-slow) var(--ease-premium); }
+.counter i::before { content: ""; display: block; height: 2px; background: white; width: 50%; transform: translateX(var(--slide, 0%)); transition: transform var(--duration-slow) var(--ease-premium); }
 
 /* Specialties */
 .work { background: #fffdf9; overflow: clip; }
